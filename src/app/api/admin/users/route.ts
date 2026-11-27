@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { invalidateUserSessionCache } from "@/lib/auth";
 import { authorizeApi } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { invalidateUserNotificationsCache } from "@/lib/services/notification-cache";
 import {
   validateCreateUserFields,
   validateEditUserFields,
@@ -22,7 +23,12 @@ export async function GET() {
           departments: true,
           _count: {
             select: {
-              assignments_assignments_staff_idTousers: true,
+              assignments_assignments_staff_idTousers: {
+                where: {
+                  assignment_status: "ASSIGNED",
+                  grievances: { status: { notIn: ["CLOSED", "RESOLVED"] } },
+                },
+              },
               grievances: true,
             },
           },
@@ -453,12 +459,6 @@ export async function PATCH(request: Request) {
         include: {
           roles: true,
           departments: true,
-          _count: {
-            select: {
-              assignments_assignments_staff_idTousers: true,
-              grievances: true,
-            },
-          },
         },
       });
 
@@ -564,10 +564,275 @@ export async function PATCH(request: Request) {
         }
       }
 
-      return updated;
+      // ---------------------------------------------------------
+      // Staff Department Transfer Handler:
+      // When a Staff member moves between departments, clean up
+      // active in-flight assignments in the old department, notify
+      // the former Department Head, and log audit trails.
+      // ---------------------------------------------------------
+      const isStaffRole =
+        existing.roles.role_name === "STAFF" ||
+        updated.roles.role_name === "STAFF";
+      const isDepartmentChanged =
+        department_id !== undefined &&
+        existing.department_id !== null &&
+        updated.department_id !== null &&
+        String(existing.department_id) !== String(updated.department_id);
+
+      const oldDeptId = existing.department_id;
+      const newDeptId = updated.department_id;
+
+      if (isStaffRole && isDepartmentChanged && oldDeptId && newDeptId) {
+        const activeAssignmentsInOldDept = await tx.assignments.findMany({
+          where: {
+            staff_id: targetUserId,
+            assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED"] },
+            grievance_departments: {
+              department_id: oldDeptId,
+            },
+            grievances: {
+              status: { notIn: ["CLOSED", "RESOLVED"] },
+            },
+          },
+          include: {
+            grievances: {
+              select: {
+                grievance_id: true,
+                grievance_number: true,
+                title: true,
+                status: true,
+              },
+            },
+            grievance_departments: {
+              select: {
+                grievance_department_id: true,
+                department_id: true,
+                status: true,
+              },
+            },
+          },
+        });
+
+        const oldDept = await tx.departments.findUnique({
+          where: { department_id: oldDeptId },
+          select: { department_name: true },
+        });
+        const newDept = await tx.departments.findUnique({
+          where: { department_id: newDeptId },
+          select: { department_name: true },
+        });
+
+        const oldDeptName = oldDept?.department_name || "Previous Department";
+        const newDeptName = newDept?.department_name || "New Department";
+        const staffFullName =
+          `${updated.first_name} ${updated.last_name || ""}`.trim();
+
+        if (activeAssignmentsInOldDept.length > 0) {
+          // 1. Mark active assignments in former department as REASSIGNED
+          const assignmentIds = activeAssignmentsInOldDept.map(
+            (a) => a.assignment_id,
+          );
+          await tx.assignments.updateMany({
+            where: { assignment_id: { in: assignmentIds } },
+            data: {
+              assignment_status: "REASSIGNED",
+            },
+          });
+
+          // 2. Return affected grievance department stages to PENDING_ASSIGNMENT if no other active staff remains
+          const affectedGrievanceDeptIds = [
+            ...new Set(
+              activeAssignmentsInOldDept
+                .map((a) => a.grievance_department_id)
+                .filter(Boolean),
+            ),
+          ];
+
+          for (const gdId of affectedGrievanceDeptIds) {
+            const remainingActive = await tx.assignments.count({
+              where: {
+                grievance_department_id: gdId,
+                assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED"] },
+              },
+            });
+
+            if (remainingActive === 0) {
+              await tx.grievance_departments.update({
+                where: { grievance_department_id: gdId },
+                data: { status: "PENDING_ASSIGNMENT" },
+              });
+            }
+          }
+
+          // 3. Create audit trail on each affected grievance
+          for (const asgn of activeAssignmentsInOldDept) {
+            await tx.audit_logs.create({
+              data: {
+                user_id: user.user_id,
+                grievance_id: asgn.grievances.grievance_id,
+                action: "STAFF_DEPARTMENT_TRANSFERRED",
+                entity_type: "GRIEVANCE",
+                entity_id: asgn.grievances.grievance_id,
+                new_value: {
+                  staffId: targetUserId.toString(),
+                  staffName: staffFullName,
+                  oldDepartment: oldDeptName,
+                  newDepartment: newDeptName,
+                  reason: `Staff member ${staffFullName} was transferred from ${oldDeptName} to ${newDeptName} by Admin. Grievance returned to ${oldDeptName} queue for reassignment.`,
+                  transferredBy: user.email,
+                },
+              },
+            });
+          }
+
+          // 4. Notify former Department Head(s) that reassignment is required
+          const formerDeptHeads = await tx.users.findMany({
+            where: {
+              department_id: oldDeptId,
+              roles: { role_name: "DEPARTMENT_HEAD" },
+              status: "ACTIVE",
+            },
+            select: { user_id: true },
+          });
+
+          for (const head of formerDeptHeads) {
+            for (const asgn of activeAssignmentsInOldDept) {
+              await tx.notifications.create({
+                data: {
+                  user_id: head.user_id,
+                  notification_type: "STAFF_TRANSFERRED",
+                  channel: "IN_APP",
+                  title: `Staff Transferred: ${staffFullName}`,
+                  message: `Staff member ${staffFullName} transferred to ${newDeptName}. Case ${asgn.grievances.grievance_number} was unassigned and returned to your Pending Assignment queue.`,
+                  grievance_id: asgn.grievances.grievance_id,
+                  status: "PENDING",
+                },
+              });
+            }
+
+            if (activeAssignmentsInOldDept.length > 1) {
+              await tx.notifications.create({
+                data: {
+                  user_id: head.user_id,
+                  notification_type: "STAFF_TRANSFERRED",
+                  channel: "IN_APP",
+                  title: `Staff Transfer Summary: ${staffFullName}`,
+                  message: `Staff member ${staffFullName} was transferred to ${newDeptName}. ${activeAssignmentsInOldDept.length} cases (${activeAssignmentsInOldDept.map((a) => a.grievances.grievance_number).join(", ")}) were unassigned and returned to your department's queue.`,
+                  status: "PENDING",
+                },
+              });
+            }
+          }
+        } else {
+          // If no active assignments, still notify former Department Head(s) of the transfer
+          const formerDeptHeads = await tx.users.findMany({
+            where: {
+              department_id: oldDeptId,
+              roles: { role_name: "DEPARTMENT_HEAD" },
+              status: "ACTIVE",
+            },
+            select: { user_id: true },
+          });
+
+          for (const head of formerDeptHeads) {
+            await tx.notifications.create({
+              data: {
+                user_id: head.user_id,
+                notification_type: "STAFF_TRANSFERRED",
+                channel: "IN_APP",
+                title: `Staff Transferred Out: ${staffFullName}`,
+                message: `Staff member ${staffFullName} was transferred from ${oldDeptName} to ${newDeptName} by Admin.`,
+                status: "PENDING",
+              },
+            });
+          }
+        }
+
+        // 5. Notify the New Department Head(s) about the incoming staff member
+        const newDeptHeads = await tx.users.findMany({
+          where: {
+            department_id: newDeptId,
+            roles: { role_name: "DEPARTMENT_HEAD" },
+            status: "ACTIVE",
+          },
+          select: { user_id: true },
+        });
+
+        for (const head of newDeptHeads) {
+          await tx.notifications.create({
+            data: {
+              user_id: head.user_id,
+              notification_type: "STAFF_JOINED_DEPARTMENT",
+              channel: "IN_APP",
+              title: `New Staff Member Assigned: ${staffFullName}`,
+              message: `Staff member ${staffFullName} has been transferred into ${newDeptName} from ${oldDeptName} and is now available for grievance assignments.`,
+              status: "PENDING",
+            },
+          });
+        }
+
+        // 6. Notify System Admin(s) about the completed transfer
+        const activeAdmins = await tx.users.findMany({
+          where: {
+            roles: { role_name: "ADMIN" },
+            status: "ACTIVE",
+          },
+          select: { user_id: true },
+        });
+
+        for (const adm of activeAdmins) {
+          await tx.notifications.create({
+            data: {
+              user_id: adm.user_id,
+              notification_type: "ADMIN_STAFF_TRANSFERRED",
+              channel: "IN_APP",
+              title: `Staff Department Transfer: ${staffFullName}`,
+              message: `Staff member ${staffFullName} was transferred from ${oldDeptName} to ${newDeptName} by ${user.email}.${activeAssignmentsInOldDept.length > 0 ? ` ${activeAssignmentsInOldDept.length} active case(s) in ${oldDeptName} were returned for reassignment.` : ""}`,
+              status: "PENDING",
+            },
+          });
+        }
+
+        // 7. Notify the transferred staff member about their new placement
+        await tx.notifications.create({
+          data: {
+            user_id: targetUserId,
+            notification_type: "DEPARTMENT_TRANSFERRED",
+            channel: "IN_APP",
+            title: "Department Placement Updated",
+            message:
+              activeAssignmentsInOldDept.length > 0
+                ? `Your department has been updated to ${newDeptName} by Admin. ${activeAssignmentsInOldDept.length} active assignment(s) in ${oldDeptName} were returned to the department pool.`
+                : `Your department has been updated to ${newDeptName} by Admin.`,
+            status: "PENDING",
+          },
+        });
+      }
+
+      // Recalculate exact active assignments and filed grievances after all potential transfer/reassignment logic
+      const [finalActiveAssignmentsCount, finalGrievancesCount] =
+        await Promise.all([
+          tx.assignments.count({
+            where: {
+              staff_id: targetUserId,
+              assignment_status: "ASSIGNED",
+              grievances: { status: { notIn: ["CLOSED", "RESOLVED"] } },
+            },
+          }),
+          tx.grievances.count({
+            where: { submitted_by: targetUserId },
+          }),
+        ]);
+
+      return {
+        ...updated,
+        assigned_grievances_count: finalActiveAssignmentsCount,
+        filed_grievances_count: finalGrievancesCount,
+      };
     });
 
     invalidateUserSessionCache(targetUserId);
+    invalidateUserNotificationsCache();
 
     const serialized: SerializedUser = {
       user_id: updatedUser.user_id.toString(),
@@ -586,9 +851,8 @@ export async function PATCH(request: Request) {
       status:
         (updatedUser.status as "ACTIVE" | "INACTIVE" | "SUSPENDED") || "ACTIVE",
       created_at: updatedUser.created_at.toISOString(),
-      assigned_grievances_count:
-        updatedUser._count.assignments_assignments_staff_idTousers,
-      filed_grievances_count: updatedUser._count.grievances,
+      assigned_grievances_count: updatedUser.assigned_grievances_count,
+      filed_grievances_count: updatedUser.filed_grievances_count,
     };
 
     return NextResponse.json({

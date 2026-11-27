@@ -433,8 +433,8 @@ export function UserTable({
                     {/* Grievance Activity */}
                     <td className="px-4 py-2 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">
                       <div className="flex items-center gap-2 text-[11px]">
-                        <span title="Assigned grievances">
-                          Assigned:{" "}
+                        <span title="Active assigned grievances">
+                          Active:{" "}
                           <strong className="text-slate-800 dark:text-slate-200">
                             {user.assigned_grievances_count}
                           </strong>

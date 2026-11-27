@@ -366,8 +366,16 @@ export function DepartmentTable({
                     </td>
 
                     {/* Cases */}
-                    <td className="whitespace-nowrap px-4 py-3.5 text-sm font-medium text-slate-700">
-                      {dept.grievance_count}
+                    <td className="whitespace-nowrap px-4 py-3.5 text-xs">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        Active: {dept.active_grievance_count ?? 0}
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-600 mx-1.5">
+                        |
+                      </span>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Total: {dept.grievance_count}
+                      </span>
                     </td>
 
                     {/* Action - 3 dots menu */}

@@ -19,7 +19,12 @@ export default async function AdminUsersPage() {
         departments: true,
         _count: {
           select: {
-            assignments_assignments_staff_idTousers: true,
+            assignments_assignments_staff_idTousers: {
+              where: {
+                assignment_status: "ASSIGNED",
+                grievances: { status: { notIn: ["CLOSED", "RESOLVED"] } },
+              },
+            },
             grievances: true,
           },
         },

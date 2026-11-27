@@ -85,11 +85,35 @@ export async function GET(req: NextRequest) {
       },
     };
 
+    const staffDeptId = authResult.departmentId;
+
     // Fetch grievances where this staff member is currently or previously assigned
+    // Scoped strictly to assignments in their current department
     let assignments = await prisma.assignments.findMany({
       where: {
         staff_id: staffId,
-        assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED", "COMPLETED"] },
+        OR: [
+          {
+            assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED"] },
+            ...(staffDeptId
+              ? {
+                  grievance_departments: {
+                    department_id: staffDeptId,
+                  },
+                }
+              : {}),
+          },
+          {
+            assignment_status: "COMPLETED",
+            ...(staffDeptId
+              ? {
+                  grievance_departments: {
+                    department_id: staffDeptId,
+                  },
+                }
+              : {}),
+          },
+        ],
       },
       ...assignmentQuery,
       orderBy: { assigned_at: "desc" },

@@ -17,9 +17,9 @@ const globalForPrisma = globalThis as unknown as {
 if (!globalForPrisma.pgPool) {
   globalForPrisma.pgPool = new Pool({
     connectionString,
-    max: 10,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
+    max: 3,
+    idleTimeoutMillis: 20000,
+    connectionTimeoutMillis: 15000,
   });
 
   globalForPrisma.pgPool.on("error", (err) => {

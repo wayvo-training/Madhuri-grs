@@ -8,58 +8,78 @@ import { prisma } from "@/lib/prisma";
 export default async function AdminDepartmentsPage() {
   await requirePageRole("ADMIN");
 
-  const [totalGrievances, departments, activeCount, inactiveCount, deptHeads] =
-    await Promise.all([
-      prisma.grievances.count(),
-      prisma.departments.findMany({
-        select: {
-          department_id: true,
-          department_name: true,
-          description: true,
-          status: true,
-          users: {
-            where: {
-              status: "ACTIVE",
-              roles: { role_name: { in: ["DEPARTMENT_HEAD", "ADMIN"] } },
-            },
-            select: {
-              user_id: true,
-              first_name: true,
-              last_name: true,
-              email: true,
-            },
-            take: 1,
+  const [
+    totalGrievances,
+    departments,
+    activeCount,
+    inactiveCount,
+    deptHeads,
+    activeDeptGrievances,
+  ] = await Promise.all([
+    prisma.grievances.count(),
+    prisma.departments.findMany({
+      select: {
+        department_id: true,
+        department_name: true,
+        description: true,
+        status: true,
+        users: {
+          where: {
+            status: "ACTIVE",
+            roles: { role_name: { in: ["DEPARTMENT_HEAD", "ADMIN"] } },
           },
-          _count: {
-            select: {
-              grievance_departments: true,
-              users: {
-                where: {
-                  status: "ACTIVE",
-                  roles: { role_name: "STAFF" },
-                },
+          select: {
+            user_id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+          },
+          take: 1,
+        },
+        _count: {
+          select: {
+            grievance_departments: true,
+            users: {
+              where: {
+                status: "ACTIVE",
+                roles: { role_name: "STAFF" },
               },
             },
           },
         },
-        orderBy: { department_name: "asc" },
-      }),
-      prisma.departments.count({ where: { status: "ACTIVE" } }),
-      prisma.departments.count({ where: { status: "INACTIVE" } }),
-      prisma.users.findMany({
-        where: {
-          status: "ACTIVE",
-          roles: { role_name: { in: ["DEPARTMENT_HEAD", "ADMIN"] } },
+      },
+      orderBy: { department_name: "asc" },
+    }),
+    prisma.departments.count({ where: { status: "ACTIVE" } }),
+    prisma.departments.count({ where: { status: "INACTIVE" } }),
+    prisma.users.findMany({
+      where: {
+        status: "ACTIVE",
+        roles: { role_name: { in: ["DEPARTMENT_HEAD", "ADMIN"] } },
+      },
+      select: {
+        user_id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+      },
+      orderBy: { first_name: "asc" },
+    }),
+    prisma.grievance_departments.groupBy({
+      by: ["department_id"],
+      where: {
+        grievances: {
+          status: { notIn: ["CLOSED", "RESOLVED"] },
         },
-        select: {
-          user_id: true,
-          first_name: true,
-          last_name: true,
-          email: true,
-        },
-        orderBy: { first_name: "asc" },
-      }),
-    ]);
+      },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const activeCountMap = new Map<string, number>();
+  for (const ag of activeDeptGrievances) {
+    activeCountMap.set(ag.department_id.toString(), ag._count._all);
+  }
 
   const serializedDepartments: SerializedDepartment[] = departments.map((d) => {
     const head = d.users?.[0];
@@ -70,6 +90,8 @@ export default async function AdminDepartmentsPage() {
       status: d.status,
       user_count: d._count.users,
       grievance_count: d._count.grievance_departments,
+      active_grievance_count:
+        activeCountMap.get(d.department_id.toString()) || 0,
       head_name: head
         ? `${head.first_name} ${head.last_name || ""}`.trim()
         : null,

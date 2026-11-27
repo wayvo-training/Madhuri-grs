@@ -174,6 +174,7 @@ export function DepartmentHeadOverviewInner({
   } = useQueueFilters({
     grievances,
     staffList,
+    initialMetrics: initialData?.metrics,
     initialStatusFilter,
     initialPriorityFilter,
     initialStaffFilter,

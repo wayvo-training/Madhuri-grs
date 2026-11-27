@@ -1347,12 +1347,12 @@ export async function fetchDepartmentHeadGrievances(
         g.status === "REOPEN_REVIEW"
       ) {
         resolvedStatus = g.status as GrievanceItem["status"];
-      } else if (myDeptRecord.status === "COMPLETED") {
-        resolvedStatus = "RESOLVED";
       } else if (myDeptRecord.status === "BLOCKED") {
         resolvedStatus = "BLOCKED";
       } else if (g.status === "ESCALATED") {
         resolvedStatus = "ESCALATED";
+      } else if (myDeptRecord.status === "COMPLETED") {
+        resolvedStatus = "COMPLETED";
       } else if (
         myDeptRecord.status === "PENDING_ASSIGNMENT" ||
         !myDeptAssignment
@@ -1900,23 +1900,18 @@ export async function fetchDepartmentHeadOverview(departmentId: bigint) {
     const hasActiveAssignment = g.assignments.length > 0;
     const isDeptBlocked = dg.status === "BLOCKED";
     const isDeptPending =
-      dg.status === "PENDING_ASSIGNMENT" || !hasActiveAssignment;
+      dg.status === "PENDING_ASSIGNMENT" ||
+      !hasActiveAssignment ||
+      g.status === "SUBMITTED" ||
+      g.status === "ROUTED" ||
+      g.status === "AWAITING_ROUTING" ||
+      g.status === "AWAITING_ASSIGNMENT";
 
     if (isDeptBlocked) {
       blockedCount++;
-    } else if (
-      isDeptPending ||
-      g.status === "SUBMITTED" ||
-      g.status === "ROUTED"
-    ) {
+    } else if (isDeptPending) {
       unassignedCount++;
-    } else if (
-      hasActiveAssignment &&
-      (dg.status === "IN_PROGRESS" ||
-        dg.status === "ASSIGNED" ||
-        g.status === "IN_PROGRESS" ||
-        g.status === "ASSIGNED")
-    ) {
+    } else {
       inProgressCount++;
     }
     if (g.sla_status === "AT_RISK") {

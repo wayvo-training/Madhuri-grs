@@ -462,7 +462,9 @@ export function NotificationsPageView({
             n.type === "HOD_DIRECTIVE_REMINDER")) ||
         (userRole === "END_USER" && n.type === "RESOLUTION_SUBMITTED") ||
         (userRole === "DEPARTMENT_HEAD" &&
-          (n.type === "SLA_BREACHED" ||
+          (n.type === "STAFF_TRANSFERRED" ||
+            n.type === "STAFF_DEACTIVATED" ||
+            n.type === "SLA_BREACHED" ||
             n.type === "SLA_AT_RISK" ||
             n.type.startsWith("SLA_CRITICAL") ||
             n.type.startsWith("SLA_RISK") ||
@@ -501,11 +503,13 @@ export function NotificationsPageView({
           { value: "ROUTING", label: "Routing Exceptions" },
           { value: "SLA", label: "SLA Governance" },
           { value: "KNOWLEDGE", label: "Knowledge Governance" },
+          { value: "TRANSFER", label: "Staff Transfers" },
           { value: "SYSTEM", label: "System Alerts" },
         ];
       case "DEPARTMENT_HEAD":
         return [
           { value: "ASSIGNMENT", label: "Staff Assignments" },
+          { value: "TRANSFER", label: "Staff Transfers" },
           { value: "SLA", label: "SLA & Escalations" },
           { value: "RESOLUTION", label: "Resolution Reviews" },
           { value: "INFO", label: "Additional Info" },
@@ -514,6 +518,7 @@ export function NotificationsPageView({
       case "STAFF":
         return [
           { value: "ASSIGNMENT", label: "New Assignments" },
+          { value: "TRANSFER", label: "Department Transfers" },
           { value: "SLA", label: "SLA Thresholds" },
           { value: "RESOLUTION", label: "Resolutions" },
           { value: "INFO", label: "Additional Info Requests" },

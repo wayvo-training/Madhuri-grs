@@ -191,12 +191,14 @@ export function computeDepartmentMetrics(
       g.status !== "RESOLVED" &&
       g.overallStatus !== "CLOSED" &&
       g.overallStatus !== "RESOLVED" &&
-      (g.status === "IN_PROGRESS" ||
-        g.status === "ASSIGNED" ||
-        g.status === "AWAITING_INFORMATION" ||
-        g.status === "REWORK" ||
-        g.myDepartmentStatus === "IN_PROGRESS" ||
-        g.myDepartmentStatus === "ASSIGNED"),
+      Boolean(g.assignedStaffId) &&
+      g.status !== "SUBMITTED" &&
+      g.status !== "AWAITING_ROUTING" &&
+      g.status !== "AWAITING_ASSIGNMENT" &&
+      g.status !== "ROUTED" &&
+      g.status !== "PENDING_ASSIGNMENT" &&
+      g.myDepartmentStatus !== "PENDING_ASSIGNMENT" &&
+      g.assignedStaffName !== "Unassigned",
   ).length;
 
   // SLA At Risk = 75%+ consumed, but not yet breached/escalated

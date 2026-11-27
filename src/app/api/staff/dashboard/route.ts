@@ -141,11 +141,24 @@ export async function GET(request: Request) {
       },
     };
 
-    // 3. Fetch active and completed assignments for this staff member
+    // 3. Fetch active and completed assignments for this staff member (scoped to their current department)
     let assignments = await prisma.assignments.findMany({
       where: {
         staff_id: staffId,
-        assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED", "COMPLETED"] },
+        OR: [
+          {
+            assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED"] },
+            ...(departmentId
+              ? { grievance_departments: { department_id: departmentId } }
+              : {}),
+          },
+          {
+            assignment_status: "COMPLETED",
+            ...(departmentId
+              ? { grievance_departments: { department_id: departmentId } }
+              : {}),
+          },
+        ],
       },
       ...assignmentQuery,
       orderBy: { assigned_at: "desc" },

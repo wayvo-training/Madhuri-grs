@@ -9,6 +9,7 @@ import {
 } from "@/lib/department-head/filters";
 import type {
   DepartmentHeadTab,
+  DepartmentMetricsSummary,
   GrievanceItem,
   StaffMember,
 } from "@/types/department-head";
@@ -16,6 +17,7 @@ import type {
 interface UseQueueFiltersProps {
   grievances: GrievanceItem[];
   staffList: StaffMember[];
+  initialMetrics?: DepartmentMetricsSummary;
   initialStatusFilter?: string;
   initialPriorityFilter?: string;
   initialStaffFilter?: string;
@@ -25,6 +27,7 @@ interface UseQueueFiltersProps {
 export function useQueueFilters({
   grievances,
   staffList,
+  initialMetrics,
   initialStatusFilter = "ALL",
   initialPriorityFilter = "ALL",
   initialStaffFilter = "ALL",
@@ -148,10 +151,25 @@ export function useQueueFilters({
     subCategoryFilter !== "ALL" ||
     searchQuery.trim().length > 0;
 
-  const metrics = useMemo(
-    () => computeDepartmentMetrics(grievances, staffList),
-    [grievances, staffList],
-  );
+  const metrics = useMemo(() => {
+    const computed = computeDepartmentMetrics(grievances, staffList);
+    if (!initialMetrics) {
+      return computed;
+    }
+    return {
+      ...computed,
+      totalGrievances:
+        initialMetrics.totalGrievances ?? computed.totalGrievances,
+      closedCount: initialMetrics.closedCount ?? computed.closedCount,
+      unassignedCount:
+        initialMetrics.unassignedCount ?? computed.unassignedCount,
+      inProgressCount:
+        initialMetrics.inProgressCount ?? computed.inProgressCount,
+      blockedCount: initialMetrics.blockedCount ?? computed.blockedCount,
+      atRiskCount: initialMetrics.atRiskCount ?? computed.atRiskCount,
+      escalatedCount: initialMetrics.escalatedCount ?? computed.escalatedCount,
+    };
+  }, [grievances, staffList, initialMetrics]);
 
   const attentionRequiredList = useMemo(
     () => computeAttentionRequiredList(grievances),

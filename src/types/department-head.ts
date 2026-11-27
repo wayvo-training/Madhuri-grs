@@ -299,6 +299,7 @@ export interface DepartmentHeadInitialData {
   governanceAuditFeed: EscalationAuditRecord[];
   availableDepartments: { id: string; name: string }[];
   selectedDeptId: string;
+  metrics?: DepartmentMetricsSummary;
   totalCount?: number;
   page?: number;
   limit?: number;
@@ -417,6 +418,7 @@ export interface CaseProgressData {
 }
 
 export interface DepartmentMetricsSummary {
+  totalGrievances?: number;
   unassignedCount: number;
   blockedCount?: number;
   inProgressCount: number;

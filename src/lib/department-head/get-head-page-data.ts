@@ -1,6 +1,9 @@
 import { requirePageRole } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import type { DepartmentHeadInitialData } from "@/types/department-head";
+import type {
+  DepartmentHeadInitialData,
+  DepartmentMetricsSummary,
+} from "@/types/department-head";
 import {
   fetchDepartmentHeadGrievances,
   fetchDepartmentHeadOverview,
@@ -91,7 +94,7 @@ export async function getDepartmentHeadPageData(options?: {
   const isAdmin = user.roles.role_name === "ADMIN";
 
   const page = options?.page ? Math.max(1, options.page) : 1;
-  const limit = options?.limit ? Math.max(1, options.limit) : 25;
+  const limit = options?.limit ? Math.max(1, options.limit) : 500;
   const skip = (page - 1) * limit;
 
   let deptName = user.departments?.department_name;
@@ -186,6 +189,30 @@ export async function getDepartmentHeadPageData(options?: {
     employeeCode = overviewData.head.employeeCode;
   }
 
+  const totalStaffCapacity = staffData.staff.reduce(
+    (acc, s) => acc + s.maxCapacity,
+    0,
+  );
+  const totalActiveTickets = staffData.staff.reduce(
+    (acc, s) => acc + s.activeTickets,
+    0,
+  );
+  const activeStaffCount = staffData.staff.filter(
+    (s) => s.status === "ACTIVE",
+  ).length;
+  const onLeaveStaffCount = staffData.staff.filter(
+    (s) => s.status === "ON_LEAVE",
+  ).length;
+
+  const combinedMetrics: DepartmentMetricsSummary = {
+    ...overviewData.metrics,
+    slaAtRiskCount: overviewData.metrics.atRiskCount,
+    totalStaffCapacity,
+    totalActiveTickets,
+    activeStaffCount,
+    onLeaveStaffCount,
+  };
+
   return {
     finalDeptName: deptName || finalDeptName,
     hodName,
@@ -198,6 +225,7 @@ export async function getDepartmentHeadPageData(options?: {
       governanceAuditFeed: overviewData.auditFeed,
       availableDepartments: overviewData.availableDepartments,
       selectedDeptId: validDeptId.toString(),
+      metrics: combinedMetrics,
       totalCount: grievancesData.total,
       page,
       limit,

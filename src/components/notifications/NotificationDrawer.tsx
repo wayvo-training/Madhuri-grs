@@ -269,6 +269,13 @@ export function NotificationDrawer({
       return <Briefcase className="h-4 w-4 text-emerald-500" />;
     }
     if (
+      type.includes("TRANSFER") ||
+      t.includes("transfer") ||
+      type.includes("DEPARTMENT_")
+    ) {
+      return <Briefcase className="h-4 w-4 text-blue-500" />;
+    }
+    if (
       t.includes("success") ||
       t.includes("resolv") ||
       t.includes("closed") ||

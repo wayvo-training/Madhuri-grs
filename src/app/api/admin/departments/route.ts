@@ -7,35 +7,51 @@ export async function GET() {
   if ("error" in auth) return auth.error;
 
   try {
-    const departments = await prisma.departments.findMany({
-      orderBy: { department_name: "asc" },
-      include: {
-        users: {
-          where: {
-            status: "ACTIVE",
-            roles: { role_name: { in: ["DEPARTMENT_HEAD", "ADMIN"] } },
-          },
-          select: {
-            user_id: true,
-            first_name: true,
-            last_name: true,
-            email: true,
-          },
-          take: 1,
-        },
-        _count: {
-          select: {
-            users: {
-              where: {
-                status: "ACTIVE",
-                roles: { role_name: "STAFF" },
-              },
+    const [departments, activeDeptGrievances] = await Promise.all([
+      prisma.departments.findMany({
+        orderBy: { department_name: "asc" },
+        include: {
+          users: {
+            where: {
+              status: "ACTIVE",
+              roles: { role_name: { in: ["DEPARTMENT_HEAD", "ADMIN"] } },
             },
-            grievance_departments: true,
+            select: {
+              user_id: true,
+              first_name: true,
+              last_name: true,
+              email: true,
+            },
+            take: 1,
+          },
+          _count: {
+            select: {
+              users: {
+                where: {
+                  status: "ACTIVE",
+                  roles: { role_name: "STAFF" },
+                },
+              },
+              grievance_departments: true,
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.grievance_departments.groupBy({
+        by: ["department_id"],
+        where: {
+          grievances: {
+            status: { notIn: ["CLOSED", "RESOLVED"] },
+          },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const activeCountMap = new Map<string, number>();
+    for (const ag of activeDeptGrievances) {
+      activeCountMap.set(ag.department_id.toString(), ag._count._all);
+    }
 
     const serialized = departments.map((d) => {
       const head = d.users?.[0];
@@ -46,6 +62,8 @@ export async function GET() {
         status: d.status,
         user_count: d._count.users,
         grievance_count: d._count.grievance_departments,
+        active_grievance_count:
+          activeCountMap.get(d.department_id.toString()) || 0,
         created_at: d.created_at.toISOString(),
         head_name: head
           ? `${head.first_name} ${head.last_name || ""}`.trim()

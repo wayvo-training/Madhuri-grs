@@ -396,6 +396,29 @@ export function EditUserModal({
                   ))}
                 </SelectContent>
               </Select>
+              {editingUser.role_name === "STAFF" &&
+                departmentId &&
+                editingUser.department_id &&
+                departmentId !== editingUser.department_id && (
+                  <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2 mt-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-[11px]">
+                        Department Transfer Notice
+                      </p>
+                      <p className="text-[11px] mt-0.5 text-amber-700 dark:text-amber-300/80 leading-relaxed">
+                        Transferring this staff member will automatically return
+                        any active in-flight assignments in{" "}
+                        <span className="font-semibold">
+                          {editingUser.department_name ||
+                            "their current department"}
+                        </span>{" "}
+                        to that department&apos;s unassigned pool and notify the
+                        Department Head.
+                      </p>
+                    </div>
+                  </div>
+                )}
             </div>
           </div>
 
