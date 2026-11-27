@@ -19,7 +19,7 @@ export function GrievancePieCharts({
   isLoading?: boolean;
   onFilterQueue?: (filterType: "status" | "priority", value: string) => void;
 }) {
-  const statusDataRaw = React.useMemo(() => {
+  const { statusDataRaw, activeCount, completedCount } = React.useMemo(() => {
     let unassigned = 0;
     let assigned = 0;
     let inProgress = 0;
@@ -80,68 +80,83 @@ export function GrievancePieCharts({
       }
     });
 
-    return [
-      {
-        name: "In Progress",
-        value: inProgress,
-        fill: STATUS_COLORS.IN_PROGRESS,
-        description: "Investigation active",
-      },
-      {
-        name: "Assigned",
-        value: assigned,
-        fill: STATUS_COLORS.ASSIGNED,
-        description: "Assigned to staff",
-      },
-      {
-        name: "Pending Approval",
-        value: pendingApproval,
-        fill: STATUS_COLORS.UNDER_REVIEW || "#8B5CF6",
-        description: "Awaiting approval",
-      },
-      {
-        name: "Unassigned",
-        value: unassigned,
-        fill: STATUS_COLORS.UNASSIGNED,
-        description: "Needs assignment",
-      },
-      {
-        name: "Blocked",
-        value: blocked,
-        fill: STATUS_COLORS.BLOCKED || "#F59E0B",
-        description: "Waiting for prerequisite",
-      },
-      {
-        name: "Awaiting Info",
-        value: awaitingInfo,
-        fill: STATUS_COLORS.AWAITING_INFO || "#D97706",
-        description: "Waiting on user",
-      },
-      {
-        name: "Escalated",
-        value: escalated,
-        fill: STATUS_COLORS.ESCALATED || "#B45309",
-        description: "SLA escalation",
-      },
-      {
-        name: "Resolved",
-        value: resolved,
-        fill: STATUS_COLORS.RESOLVED,
-        description: "Resolution proposed",
-      },
-      {
-        name: "Closed",
-        value: closed,
-        fill: STATUS_COLORS.CLOSED,
-        description: "Case completed",
-      },
-      {
-        name: "Reopened",
-        value: reopened,
-        fill: STATUS_COLORS.REOPENED,
-        description: "Needs attention",
-      },
-    ];
+    const activeCount =
+      unassigned +
+      assigned +
+      inProgress +
+      blocked +
+      pendingApproval +
+      awaitingInfo +
+      escalated +
+      reopened;
+    const completedCount = closed + resolved;
+
+    return {
+      statusDataRaw: [
+        {
+          name: "In Progress",
+          value: inProgress,
+          fill: STATUS_COLORS.IN_PROGRESS,
+          description: "Investigation active",
+        },
+        {
+          name: "Assigned",
+          value: assigned,
+          fill: STATUS_COLORS.ASSIGNED,
+          description: "Assigned to staff",
+        },
+        {
+          name: "Pending Approval",
+          value: pendingApproval,
+          fill: STATUS_COLORS.UNDER_REVIEW || "#8B5CF6",
+          description: "Awaiting approval",
+        },
+        {
+          name: "Unassigned",
+          value: unassigned,
+          fill: STATUS_COLORS.UNASSIGNED,
+          description: "Needs assignment",
+        },
+        {
+          name: "Blocked",
+          value: blocked,
+          fill: STATUS_COLORS.BLOCKED || "#F59E0B",
+          description: "Waiting for prerequisite",
+        },
+        {
+          name: "Awaiting Info",
+          value: awaitingInfo,
+          fill: STATUS_COLORS.AWAITING_INFO || "#D97706",
+          description: "Waiting on user",
+        },
+        {
+          name: "Escalated",
+          value: escalated,
+          fill: STATUS_COLORS.ESCALATED || "#B45309",
+          description: "SLA escalation",
+        },
+        {
+          name: "Resolved",
+          value: resolved,
+          fill: STATUS_COLORS.RESOLVED,
+          description: "Case resolved",
+        },
+        {
+          name: "Closed",
+          value: closed,
+          fill: STATUS_COLORS.CLOSED,
+          description: "Case completed",
+        },
+        {
+          name: "Reopened",
+          value: reopened,
+          fill: STATUS_COLORS.REOPENED,
+          description: "Needs attention",
+        },
+      ],
+      activeCount,
+      completedCount,
+    };
   }, [grievances]);
 
   const totalStatus = React.useMemo(
@@ -268,6 +283,22 @@ export function GrievancePieCharts({
         centerValue={totalStatus}
         centerLabelTop="TOTAL"
         centerLabelBottom="GRIEVANCES"
+        extraHeaderElement={
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+            <span
+              title="Active In-Flight Workload"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+            >
+              Active: <strong>{activeCount}</strong>
+            </span>
+            <span
+              title="Completed Cases (Closed + Resolved)"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+            >
+              Completed: <strong>{completedCount}</strong>
+            </span>
+          </div>
+        }
         isLoading={isLoading}
         onItemClick={onFilterQueue ? handleStatusItemClick : undefined}
       />
