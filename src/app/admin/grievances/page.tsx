@@ -84,6 +84,7 @@ export default async function AdminGrievancesPage(props: {
           "AWAITING_ROUTING",
           "AWAITING_ASSIGNMENT",
           "ROUTED",
+          "PENDING_ASSIGNMENT",
         ]);
     }
     if (stats.includes("UNDER_REVIEW")) {
@@ -91,8 +92,24 @@ export default async function AdminGrievancesPage(props: {
         .filter((s) => s !== "UNDER_REVIEW")
         .concat(["UNDER_REVIEW", "RESOLUTION_PENDING_APPROVAL"]);
     }
-    // Reopened considers strictly REOPENED (never resolution pending approval or rework)
-    // In Progress and Assigned remain exact status matches
+    if (
+      stats.includes("AWAITING_INFORMATION") ||
+      stats.includes("AWAITING_INFO")
+    ) {
+      stats = stats
+        .filter((s) => s !== "AWAITING_INFORMATION" && s !== "AWAITING_INFO")
+        .concat(["AWAITING_INFORMATION", "WAITING_ON_USER", "PENDING_INFO"]);
+    }
+    if (stats.includes("REOPENED")) {
+      stats = stats
+        .filter((s) => s !== "REOPENED")
+        .concat(["REOPENED", "REWORK"]);
+    }
+    if (stats.includes("IN_PROGRESS")) {
+      stats = stats
+        .filter((s) => s !== "IN_PROGRESS")
+        .concat(["IN_PROGRESS", "INVESTIGATION", "INVESTIGATION_PENDING"]);
+    }
     parsedStatuses = stats;
     conditions.push({ status: { in: stats } });
   }

@@ -182,7 +182,7 @@ export async function GET(request: Request) {
         .map((s) => s.slice(1));
       let pos = stats.filter((s) => !s.startsWith("!"));
 
-      // Expand UNASSIGNED to SUBMITTED, AWAITING_ROUTING, and AWAITING_ASSIGNMENT
+      // Expand UNASSIGNED to SUBMITTED, AWAITING_ROUTING, AWAITING_ASSIGNMENT, ROUTED, PENDING_ASSIGNMENT
       if (pos.includes("UNASSIGNED")) {
         pos = pos
           .filter((s) => s !== "UNASSIGNED")
@@ -191,10 +191,32 @@ export async function GET(request: Request) {
             "AWAITING_ROUTING",
             "AWAITING_ASSIGNMENT",
             "ROUTED",
+            "PENDING_ASSIGNMENT",
           ]);
       }
-      // Reopened considers strictly REOPENED (never resolution pending approval or rework)
-      // In Progress and Assigned remain exact status matches
+      if (pos.includes("UNDER_REVIEW")) {
+        pos = pos
+          .filter((s) => s !== "UNDER_REVIEW")
+          .concat(["UNDER_REVIEW", "RESOLUTION_PENDING_APPROVAL"]);
+      }
+      if (
+        pos.includes("AWAITING_INFORMATION") ||
+        pos.includes("AWAITING_INFO")
+      ) {
+        pos = pos
+          .filter((s) => s !== "AWAITING_INFORMATION" && s !== "AWAITING_INFO")
+          .concat(["AWAITING_INFORMATION", "WAITING_ON_USER", "PENDING_INFO"]);
+      }
+      if (pos.includes("REOPENED")) {
+        pos = pos
+          .filter((s) => s !== "REOPENED")
+          .concat(["REOPENED", "REWORK"]);
+      }
+      if (pos.includes("IN_PROGRESS")) {
+        pos = pos
+          .filter((s) => s !== "IN_PROGRESS")
+          .concat(["IN_PROGRESS", "INVESTIGATION", "INVESTIGATION_PENDING"]);
+      }
 
       if (pos.length > 0) {
         conditions.push({ status: { in: pos } });

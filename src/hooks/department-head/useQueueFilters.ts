@@ -95,24 +95,32 @@ export function useQueueFilters({
       ) {
         setSelectedTab("CLOSED");
       }
+    } else {
+      setStatusFilter("ALL");
     }
 
     if (urlPriority && urlPriority !== "ALL") {
       setPriorityFilter(urlPriority);
     } else if (initialPriorityFilter && initialPriorityFilter !== "ALL") {
       setPriorityFilter(initialPriorityFilter);
+    } else {
+      setPriorityFilter("ALL");
     }
 
     if (urlStaff && urlStaff !== "ALL") {
       setStaffFilter(urlStaff);
     } else if (initialStaffFilter && initialStaffFilter !== "ALL") {
       setStaffFilter(initialStaffFilter);
+    } else {
+      setStaffFilter("ALL");
     }
 
     if (urlTab && urlTab !== "ALL") {
       setSelectedTab(urlTab);
     } else if (initialTab && initialTab !== "ALL") {
       setSelectedTab(initialTab);
+    } else {
+      setSelectedTab("ALL");
     }
   }, [
     urlStatus,

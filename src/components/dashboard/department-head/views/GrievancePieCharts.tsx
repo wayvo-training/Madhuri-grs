@@ -43,7 +43,11 @@ export function GrievancePieCharts({
 
       if (s === "CLOSED" || overallStatus === "CLOSED") {
         closed++;
-      } else if (s === "RESOLVED" || s === "COMPLETED") {
+      } else if (
+        s === "RESOLVED" ||
+        s === "COMPLETED" ||
+        myDeptStatus === "COMPLETED"
+      ) {
         resolved++;
       } else if (s === "REOPENED" || s === "REWORK") {
         reopened++;

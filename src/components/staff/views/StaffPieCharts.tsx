@@ -48,7 +48,11 @@ export function StaffPieCharts({
         (g.reopenCount || 0) > 0
       ) {
         reopened++;
-      } else if (s === "ESCALATED") {
+      } else if (
+        s === "ESCALATED" ||
+        g.isEscalated ||
+        g.slaStatus === "BREACHED"
+      ) {
         escalated++;
       } else if (
         s === "UNDER_REVIEW" ||

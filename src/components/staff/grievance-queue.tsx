@@ -240,11 +240,13 @@ export function GrievanceQueue({
           s === "REWORK" ||
           (item.reopenCount || 0) > 0 ||
           s === "ESCALATED" ||
+          item.isEscalated ||
           s === "UNDER_REVIEW" ||
           s === "REOPEN_REVIEW" ||
           s === "RESOLUTION_PENDING_APPROVAL" ||
           s === "AWAITING_INFORMATION" ||
           s === "WAITING_ON_USER" ||
+          s === "PENDING_INFO" ||
           s === "ASSIGNED"
         ) {
           return false;
@@ -336,8 +338,7 @@ export function GrievanceQueue({
           item.isMyDepartmentCompleted ||
           (s !== "ESCALATED" &&
             !item.isEscalated &&
-            item.slaStatus !== "BREACHED" &&
-            item.slaStatus !== "AT_RISK")
+            item.slaStatus !== "BREACHED")
         ) {
           return false;
         }

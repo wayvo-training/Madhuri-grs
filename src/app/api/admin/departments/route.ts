@@ -40,6 +40,7 @@ export async function GET() {
       prisma.grievance_departments.groupBy({
         by: ["department_id"],
         where: {
+          status: { notIn: ["COMPLETED"] },
           grievances: {
             status: { notIn: ["CLOSED", "RESOLVED"] },
           },

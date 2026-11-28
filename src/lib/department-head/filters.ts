@@ -413,11 +413,17 @@ export function filterDepartmentGrievances(
     if (selectedTab === "CLOSED") {
       const s = (g.status || "").toUpperCase();
       const overallStatus = (g.overallStatus || "").toUpperCase();
+      const myDeptStatus = (g.myDepartmentStatus || "").toUpperCase();
       if (statusFilter === "CLOSED") {
         if (s !== "CLOSED" && overallStatus !== "CLOSED") return false;
       } else if (statusFilter === "RESOLVED") {
         if (s === "CLOSED" || overallStatus === "CLOSED") return false;
-        if (s !== "RESOLVED" && s !== "COMPLETED") return false;
+        if (
+          s !== "RESOLVED" &&
+          s !== "COMPLETED" &&
+          myDeptStatus !== "COMPLETED"
+        )
+          return false;
       } else {
         if (
           s !== "CLOSED" &&
@@ -564,7 +570,12 @@ export function filterDepartmentGrievances(
         if (s !== "CLOSED" && overallStatus !== "CLOSED") return false;
       } else if (statusFilter === "RESOLVED") {
         if (s === "CLOSED" || overallStatus === "CLOSED") return false;
-        if (s !== "RESOLVED" && s !== "COMPLETED") return false;
+        if (
+          s !== "RESOLVED" &&
+          s !== "COMPLETED" &&
+          myDeptStatus !== "COMPLETED"
+        )
+          return false;
       } else if (statusFilter === "REOPENED") {
         if (s !== "REOPENED" && s !== "REWORK") return false;
       } else if (statusFilter === "ESCALATED") {

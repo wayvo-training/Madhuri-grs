@@ -40,6 +40,7 @@ export default async function AdminDashboardPage() {
           select: {
             grievance_departments: {
               where: {
+                status: { notIn: ["COMPLETED"] },
                 grievances: {
                   status: { notIn: ["CLOSED", "RESOLVED"] },
                 },
@@ -111,6 +112,8 @@ export default async function AdminDashboardPage() {
     assigned = 0,
     unassigned = 0,
     underReview = 0,
+    escalated = 0,
+    awaitingInfo = 0,
     reopened = 0;
   for (const sg of statusGroups) {
     const count = sg._count._all;
@@ -129,8 +132,22 @@ export default async function AdminDashboardPage() {
       sg.status === "RESOLUTION_PENDING_APPROVAL"
     ) {
       underReview += count;
+    } else if (sg.status === "ESCALATED") {
+      escalated += count;
+    } else if (
+      sg.status === "AWAITING_INFORMATION" ||
+      sg.status === "WAITING_ON_USER" ||
+      sg.status === "PENDING_INFO"
+    ) {
+      awaitingInfo += count;
     } else if (sg.status === "REOPENED" || sg.status === "REWORK") {
       reopened += count;
+    } else if (
+      sg.status === "IN_PROGRESS" ||
+      sg.status === "INVESTIGATION" ||
+      sg.status === "INVESTIGATION_PENDING"
+    ) {
+      inProgress += count;
     } else {
       inProgress += count;
     }
@@ -177,6 +194,18 @@ export default async function AdminDashboardPage() {
         value: unassigned,
         fill: STATUS_COLORS.UNASSIGNED,
         description: "Awaiting assignment",
+      },
+      {
+        name: "Escalated",
+        value: escalated,
+        fill: STATUS_COLORS.ESCALATED || "#B45309",
+        description: "Requires intervention",
+      },
+      {
+        name: "Awaiting Info",
+        value: awaitingInfo,
+        fill: STATUS_COLORS.AWAITING_INFO || "#D97706",
+        description: "Waiting on citizen",
       },
       {
         name: "Under Review",
@@ -237,7 +266,14 @@ export default async function AdminDashboardPage() {
         description: "Exceeded SLA limit",
       },
     ],
-    totalActive: inProgress + assigned + unassigned + underReview + reopened,
+    totalActive:
+      inProgress +
+      assigned +
+      unassigned +
+      escalated +
+      awaitingInfo +
+      underReview +
+      reopened,
     totalPriority: critical + high + medium + low,
     totalSla: onTrack + atRisk + breached,
   };

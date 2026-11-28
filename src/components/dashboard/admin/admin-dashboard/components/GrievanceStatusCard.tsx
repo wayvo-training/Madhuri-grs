@@ -32,6 +32,14 @@ export function GrievanceStatusCard({
     inProgress: { label: "In Progress", color: STATUS_COLORS.IN_PROGRESS },
     assigned: { label: "Assigned", color: STATUS_COLORS.ASSIGNED },
     unassigned: { label: "Unassigned", color: STATUS_COLORS.UNASSIGNED },
+    escalated: {
+      label: "Escalated",
+      color: STATUS_COLORS.ESCALATED || "#B45309",
+    },
+    awaitingInfo: {
+      label: "Awaiting Info",
+      color: STATUS_COLORS.AWAITING_INFO || "#D97706",
+    },
     underReview: { label: "Under Review", color: STATUS_COLORS.UNDER_REVIEW },
     reopened: { label: "Reopened", color: STATUS_COLORS.REOPENED },
   } satisfies ChartConfig;
@@ -44,6 +52,22 @@ export function GrievanceStatusCard({
       router.push(
         "/admin/grievances?tab=ACTIVE&status=UNDER_REVIEW,RESOLUTION_PENDING_APPROVAL",
       );
+      return;
+    }
+    if (statusName === "Escalated") {
+      router.push("/admin/grievances?tab=ESCALATED");
+      return;
+    }
+    if (statusName === "Awaiting Info") {
+      router.push("/admin/grievances?tab=ACTIVE&status=AWAITING_INFORMATION");
+      return;
+    }
+    if (statusName === "Unassigned") {
+      router.push("/admin/grievances?tab=ACTIVE&status=UNASSIGNED");
+      return;
+    }
+    if (statusName === "Reopened") {
+      router.push("/admin/grievances?tab=REOPENED");
       return;
     }
     const statusParam = statusName.toUpperCase().replace(/\s+/g, "_");

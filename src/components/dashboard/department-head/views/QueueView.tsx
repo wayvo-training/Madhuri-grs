@@ -244,7 +244,6 @@ export function QueueView({
           )
             return false;
           if (s === "CLOSED" || overallStatus === "CLOSED") return false;
-          if (s !== "RESOLVED" && s !== "COMPLETED") return false;
         } else if (statusFilter === "REOPENED") {
           if (s !== "REOPENED" && s !== "REWORK") return false;
         } else if (statusFilter === "ESCALATED") {
