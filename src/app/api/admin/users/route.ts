@@ -809,6 +809,317 @@ export async function PATCH(request: Request) {
         });
       }
 
+      // ---------------------------------------------------------
+      // Department Head Transfer Handler:
+      // When a Department Head moves between departments:
+      // 1. Reassign any direct in-flight assignments in the old dept.
+      // 2. Detect if the old department is left without an active Head (vacancy alert).
+      // 3. Detect if the new department already has existing Co-Head(s).
+      // 4. Dispatch leadership notifications to Admins, Staff, and Co-Heads.
+      // 5. Record comprehensive audit trails.
+      // ---------------------------------------------------------
+      const isHeadRole =
+        existing.roles.role_name === "DEPARTMENT_HEAD" ||
+        updated.roles.role_name === "DEPARTMENT_HEAD";
+
+      if (isHeadRole && isDepartmentChanged && oldDeptId && newDeptId) {
+        const oldDept = await tx.departments.findUnique({
+          where: { department_id: oldDeptId },
+          select: { department_name: true },
+        });
+        const newDept = await tx.departments.findUnique({
+          where: { department_id: newDeptId },
+          select: { department_name: true },
+        });
+
+        const oldDeptName = oldDept?.department_name || "Previous Department";
+        const newDeptName = newDept?.department_name || "New Department";
+        const headFullName =
+          `${updated.first_name} ${updated.last_name || ""}`.trim();
+
+        // 1. Reassign any direct assignments the Head had in old department
+        const activeHeadAssignments = await tx.assignments.findMany({
+          where: {
+            staff_id: targetUserId,
+            assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED"] },
+            grievance_departments: {
+              department_id: oldDeptId,
+            },
+            grievances: {
+              status: { notIn: ["CLOSED", "RESOLVED"] },
+            },
+          },
+          include: {
+            grievances: {
+              select: {
+                grievance_id: true,
+                grievance_number: true,
+                title: true,
+              },
+            },
+            grievance_departments: {
+              select: {
+                grievance_department_id: true,
+                department_id: true,
+              },
+            },
+          },
+        });
+
+        if (activeHeadAssignments.length > 0) {
+          const assignmentIds = activeHeadAssignments.map(
+            (a) => a.assignment_id,
+          );
+          await tx.assignments.updateMany({
+            where: { assignment_id: { in: assignmentIds } },
+            data: { assignment_status: "REASSIGNED" },
+          });
+
+          const affectedGrievanceDeptIds = [
+            ...new Set(
+              activeHeadAssignments
+                .map((a) => a.grievance_department_id)
+                .filter(Boolean),
+            ),
+          ];
+
+          for (const gdId of affectedGrievanceDeptIds) {
+            const remainingActive = await tx.assignments.count({
+              where: {
+                grievance_department_id: gdId,
+                assignment_status: { in: ["ASSIGNED", "CO_ASSIGNED"] },
+              },
+            });
+
+            if (remainingActive === 0) {
+              await tx.grievance_departments.update({
+                where: { grievance_department_id: gdId },
+                data: { status: "PENDING_ASSIGNMENT" },
+              });
+            }
+          }
+
+          for (const asgn of activeHeadAssignments) {
+            await tx.audit_logs.create({
+              data: {
+                user_id: user.user_id,
+                grievance_id: asgn.grievances.grievance_id,
+                action: "HEAD_DEPARTMENT_TRANSFERRED",
+                entity_type: "GRIEVANCE",
+                entity_id: asgn.grievances.grievance_id,
+                new_value: {
+                  headId: targetUserId.toString(),
+                  headName: headFullName,
+                  oldDepartment: oldDeptName,
+                  newDepartment: newDeptName,
+                  reason: `Department Head ${headFullName} transferred to ${newDeptName}. Direct case assignment returned to ${oldDeptName} pool.`,
+                  transferredBy: user.email,
+                },
+              },
+            });
+          }
+        }
+
+        // 2. Check remaining active heads in old department
+        const remainingHeadsInOldDept = await tx.users.findMany({
+          where: {
+            department_id: oldDeptId,
+            roles: { role_name: "DEPARTMENT_HEAD" },
+            status: "ACTIVE",
+            user_id: { not: targetUserId },
+          },
+          select: {
+            user_id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+          },
+        });
+
+        const isOldDeptHeadless = remainingHeadsInOldDept.length === 0;
+
+        // Query pending cases in old department requiring Head review or assignment
+        const [pendingReviewCount, unassignedCount] = await Promise.all([
+          tx.grievances.count({
+            where: {
+              status: { in: ["UNDER_REVIEW", "RESOLUTION_PENDING_APPROVAL"] },
+              grievance_departments: { some: { department_id: oldDeptId } },
+            },
+          }),
+          tx.grievance_departments.count({
+            where: {
+              department_id: oldDeptId,
+              status: "PENDING_ASSIGNMENT",
+              grievances: { status: { notIn: ["CLOSED", "RESOLVED"] } },
+            },
+          }),
+        ]);
+
+        // Fetch central admins for notifications
+        const activeAdmins = await tx.users.findMany({
+          where: { roles: { role_name: "ADMIN" }, status: "ACTIVE" },
+          select: { user_id: true },
+        });
+
+        // 3. Check existing heads in new department
+        const existingHeadsInNewDept = await tx.users.findMany({
+          where: {
+            department_id: newDeptId,
+            roles: { role_name: "DEPARTMENT_HEAD" },
+            status: "ACTIVE",
+            user_id: { not: targetUserId },
+          },
+          select: {
+            user_id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+          },
+        });
+
+        const isCoHeadInNewDept = existingHeadsInNewDept.length > 0;
+
+        // 4. Notify Central Admins
+        for (const adm of activeAdmins) {
+          if (isOldDeptHeadless) {
+            await tx.notifications.create({
+              data: {
+                user_id: adm.user_id,
+                notification_type: "ADMIN_DEPARTMENT_HEADLESS",
+                channel: "IN_APP",
+                title: `Leadership Vacancy Alert: ${oldDeptName}`,
+                message: `Department Head ${headFullName} was transferred to ${newDeptName} by ${user.email}. ${oldDeptName} now has NO active Department Head! (${pendingReviewCount} case(s) awaiting resolution review, ${unassignedCount} case(s) awaiting assignment).`,
+                status: "PENDING",
+              },
+            });
+          } else {
+            await tx.notifications.create({
+              data: {
+                user_id: adm.user_id,
+                notification_type: "ADMIN_DEPARTMENT_HEAD_TRANSFERRED",
+                channel: "IN_APP",
+                title: `Department Head Transferred: ${headFullName}`,
+                message: `Department Head ${headFullName} was transferred from ${oldDeptName} to ${newDeptName} by ${user.email}.${isCoHeadInNewDept ? ` ${newDeptName} now has multiple co-heads.` : ""}`,
+                status: "PENDING",
+              },
+            });
+          }
+        }
+
+        // 5. Notify Old Department Staff
+        const oldDeptStaff = await tx.users.findMany({
+          where: {
+            department_id: oldDeptId,
+            roles: { role_name: "STAFF" },
+            status: "ACTIVE",
+          },
+          select: { user_id: true },
+        });
+
+        for (const staff of oldDeptStaff) {
+          await tx.notifications.create({
+            data: {
+              user_id: staff.user_id,
+              notification_type: "HEAD_TRANSFERRED_OUT",
+              channel: "IN_APP",
+              title: `Department Leadership Update: ${oldDeptName}`,
+              message: isOldDeptHeadless
+                ? `Department Head ${headFullName} has transferred to ${newDeptName}. Pending resolution reviews will be overseen by Central Administration until a successor is appointed.`
+                : `Department Head ${headFullName} has transferred to ${newDeptName}. Leadership will continue under ${remainingHeadsInOldDept.map((h) => `${h.first_name} ${h.last_name || ""}`.trim()).join(", ")}.`,
+              status: "PENDING",
+            },
+          });
+        }
+
+        // 6. Notify Remaining Co-Heads in Old Dept (if any)
+        for (const remHead of remainingHeadsInOldDept) {
+          await tx.notifications.create({
+            data: {
+              user_id: remHead.user_id,
+              notification_type: "CO_HEAD_TRANSFERRED",
+              channel: "IN_APP",
+              title: `Co-Head Transferred: ${headFullName}`,
+              message: `Co-Head ${headFullName} has transferred to ${newDeptName}. You are now the active Department Head for ${oldDeptName}.`,
+              status: "PENDING",
+            },
+          });
+        }
+
+        // 7. Notify Existing Co-Heads in New Dept (if any)
+        for (const exHead of existingHeadsInNewDept) {
+          await tx.notifications.create({
+            data: {
+              user_id: exHead.user_id,
+              notification_type: "CO_HEAD_JOINED",
+              channel: "IN_APP",
+              title: `New Co-Department Head: ${headFullName}`,
+              message: `${headFullName} has been transferred from ${oldDeptName} to ${newDeptName} as a Co-Department Head.`,
+              status: "PENDING",
+            },
+          });
+        }
+
+        // 8. Notify New Department Staff
+        const newDeptStaff = await tx.users.findMany({
+          where: {
+            department_id: newDeptId,
+            roles: { role_name: "STAFF" },
+            status: "ACTIVE",
+          },
+          select: { user_id: true },
+        });
+
+        for (const staff of newDeptStaff) {
+          await tx.notifications.create({
+            data: {
+              user_id: staff.user_id,
+              notification_type: "NEW_DEPARTMENT_HEAD",
+              channel: "IN_APP",
+              title: `New Department Head: ${headFullName}`,
+              message: `${headFullName} has joined ${newDeptName} as Department Head (transferred from ${oldDeptName}).`,
+              status: "PENDING",
+            },
+          });
+        }
+
+        // 9. Notify the Transferred Department Head
+        await tx.notifications.create({
+          data: {
+            user_id: targetUserId,
+            notification_type: "DEPARTMENT_TRANSFERRED",
+            channel: "IN_APP",
+            title: "Department Leadership Transferred",
+            message: `Your leadership assignment has been updated to ${newDeptName} by Admin. Your portal and queue now manage ${newDeptName}.`,
+            status: "PENDING",
+          },
+        });
+
+        // 10. Audit Log for Department Leadership Transition
+        await tx.audit_logs.create({
+          data: {
+            user_id: user.user_id,
+            action: "DEPARTMENT_HEAD_TRANSFERRED",
+            entity_type: "USER",
+            entity_id: targetUserId,
+            old_value: {
+              headId: targetUserId.toString(),
+              headName: headFullName,
+              departmentId: oldDeptId.toString(),
+              departmentName: oldDeptName,
+            },
+            new_value: {
+              headId: targetUserId.toString(),
+              headName: headFullName,
+              departmentId: newDeptId.toString(),
+              departmentName: newDeptName,
+              oldDeptHeadless: isOldDeptHeadless,
+              newDeptCoHeads: isCoHeadInNewDept,
+              transferredBy: user.email,
+            },
+          },
+        });
+      }
+
       // Recalculate exact active assignments and filed grievances after all potential transfer/reassignment logic
       const [finalActiveAssignmentsCount, finalGrievancesCount] =
         await Promise.all([

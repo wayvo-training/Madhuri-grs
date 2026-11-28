@@ -163,6 +163,33 @@ function getSemanticIcon(type: string, title = "") {
       label: "Action Required",
     };
   }
+  if (
+    type === "ADMIN_DEPARTMENT_HEADLESS" ||
+    t.includes("department without head")
+  ) {
+    return {
+      icon: ShieldAlert,
+      iconColor: "text-rose-600 dark:text-rose-400",
+      bgColor:
+        "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60",
+      label: "Leadership Vacancy",
+    };
+  }
+  if (
+    type.includes("TRANSFERRED") ||
+    type.includes("CO_HEAD") ||
+    type === "NEW_DEPARTMENT_HEAD" ||
+    t.includes("leadership") ||
+    t.includes("transferred")
+  ) {
+    return {
+      icon: Briefcase,
+      iconColor: "text-indigo-600 dark:text-indigo-400",
+      bgColor:
+        "bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-900/60",
+      label: "Leadership & Transfer",
+    };
+  }
   if (type.startsWith("KNOWLEDGE_ARTICLE") || t.includes("knowledge")) {
     return {
       icon: BookOpen,
@@ -231,9 +258,21 @@ function evaluateNotificationCondition(
 
   switch (cond.operator) {
     case "equals":
-      return valArray.some((v) => String(v).toLowerCase() === itemStr);
+      return valArray.some((v) => {
+        const needle = String(v).toLowerCase();
+        if (cond.field === "type") {
+          return itemStr.includes(needle);
+        }
+        return needle === itemStr;
+      });
     case "not_equals":
-      return !valArray.some((v) => String(v).toLowerCase() === itemStr);
+      return !valArray.some((v) => {
+        const needle = String(v).toLowerCase();
+        if (cond.field === "type") {
+          return itemStr.includes(needle);
+        }
+        return needle === itemStr;
+      });
     case "is_in":
       return valArray.some((v) => {
         const needle = String(v).toLowerCase();
@@ -455,15 +494,24 @@ export function NotificationsPageView({
         n.type === "GRIEVANCE_REOPENED" ||
         n.type === "ROUTING_EXCEPTION" ||
         n.type === "KNOWLEDGE_ARTICLE_SUBMITTED" ||
+        (userRole === "ADMIN" &&
+          (n.type === "ADMIN_DEPARTMENT_HEADLESS" ||
+            n.type === "ADMIN_DEPARTMENT_HEAD_TRANSFERRED" ||
+            n.title.toLowerCase().includes("department without head"))) ||
         (userRole === "STAFF" &&
           (n.type === "ASSIGNMENT" ||
             n.type === "NEW_ASSIGNMENT" ||
             n.type === "REASSIGNMENT" ||
+            n.type === "HEAD_TRANSFERRED_OUT" ||
+            n.type === "NEW_DEPARTMENT_HEAD" ||
             n.type === "HOD_DIRECTIVE_REMINDER")) ||
         (userRole === "END_USER" && n.type === "RESOLUTION_SUBMITTED") ||
         (userRole === "DEPARTMENT_HEAD" &&
           (n.type === "STAFF_TRANSFERRED" ||
             n.type === "STAFF_DEACTIVATED" ||
+            n.type === "CO_HEAD_TRANSFERRED" ||
+            n.type === "CO_HEAD_JOINED" ||
+            n.type === "DEPARTMENT_TRANSFERRED" ||
             n.type === "SLA_BREACHED" ||
             n.type === "SLA_AT_RISK" ||
             n.type.startsWith("SLA_CRITICAL") ||

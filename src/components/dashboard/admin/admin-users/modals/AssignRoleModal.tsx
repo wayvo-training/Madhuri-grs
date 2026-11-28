@@ -337,6 +337,58 @@ export function AssignRoleModal({
                 A department must be assigned when granting the Staff role.
               </p>
             )}
+
+            {user.role_name === "DEPARTMENT_HEAD" &&
+              selectedDeptId &&
+              user.department_id &&
+              selectedDeptId !== user.department_id && (
+                <div className="rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/30 p-2.5 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2 mt-2">
+                  <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-[11px]">
+                      Department Head Transfer Notice
+                    </p>
+                    <p className="text-[11px] mt-0.5 text-blue-700 dark:text-blue-300/80 leading-relaxed">
+                      Transferring this Department Head to{" "}
+                      <span className="font-semibold">
+                        {activeDepartments.find(
+                          (d) => d.department_id === selectedDeptId,
+                        )?.department_name || "the selected department"}
+                      </span>{" "}
+                      will shift their leadership queue, return any direct
+                      assignments in{" "}
+                      <span className="font-semibold">
+                        {user.department_name || "their current department"}
+                      </span>{" "}
+                      to the unassigned pool, and notify staff and
+                      administrators.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+            {user.role_name === "STAFF" &&
+              selectedDeptId &&
+              user.department_id &&
+              selectedDeptId !== user.department_id && (
+                <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2 mt-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-[11px]">
+                      Department Transfer Notice
+                    </p>
+                    <p className="text-[11px] mt-0.5 text-amber-700 dark:text-amber-300/80 leading-relaxed">
+                      Transferring this staff member will return active
+                      in-flight assignments in{" "}
+                      <span className="font-semibold">
+                        {user.department_name || "their current department"}
+                      </span>{" "}
+                      to that department&apos;s unassigned pool and notify the
+                      Department Head.
+                    </p>
+                  </div>
+                </div>
+              )}
           </div>
 
           {/* Action buttons */}

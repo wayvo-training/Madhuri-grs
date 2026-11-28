@@ -419,6 +419,37 @@ export function EditUserModal({
                     </div>
                   </div>
                 )}
+              {editingUser.role_name === "DEPARTMENT_HEAD" &&
+                departmentId &&
+                editingUser.department_id &&
+                departmentId !== editingUser.department_id && (
+                  <div className="rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/30 p-2.5 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2 mt-2">
+                    <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-[11px]">
+                        Department Head Transfer Notice
+                      </p>
+                      <p className="text-[11px] mt-0.5 text-blue-700 dark:text-blue-300/80 leading-relaxed">
+                        Transferring this Department Head to{" "}
+                        <span className="font-semibold">
+                          {selectedDeptObj?.department_name ||
+                            "the selected department"}
+                        </span>{" "}
+                        will switch their queue leadership, unassign any direct
+                        assignments in{" "}
+                        <span className="font-semibold">
+                          {editingUser.department_name ||
+                            "their current department"}
+                        </span>
+                        , and notify all affected staff and administration. If{" "}
+                        {editingUser.department_name ||
+                          "the current department"}{" "}
+                        has no remaining Head, Central Administration will be
+                        alerted of the leadership vacancy.
+                      </p>
+                    </div>
+                  </div>
+                )}
             </div>
           </div>
 
