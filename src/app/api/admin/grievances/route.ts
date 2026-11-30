@@ -50,11 +50,7 @@ export async function GET(request: Request) {
       });
     } else if (tab === "ESCALATED") {
       conditions.push({
-        OR: [
-          { status: "ESCALATED" },
-          { sla_status: "BREACHED" },
-          { escalations: { some: { status: "OPEN" } } },
-        ],
+        status: "ESCALATED",
       });
     } else if (tab === "CLOSED") {
       conditions.push({
@@ -291,7 +287,7 @@ export async function GET(request: Request) {
             WHERE status = 'REOPENED'
           )::int AS reopened_count,
           COUNT(*) FILTER (
-            WHERE sla_status = 'BREACHED' OR status = 'ESCALATED' OR EXISTS (SELECT 1 FROM escalations e WHERE e.grievance_id = grievances.grievance_id AND e.status = 'OPEN')
+            WHERE status = 'ESCALATED'
           )::int AS escalated_count
         FROM grievances;
       `,
