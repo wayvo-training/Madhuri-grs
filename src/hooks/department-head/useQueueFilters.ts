@@ -166,6 +166,7 @@ export function useQueueFilters({
     }
     return {
       ...computed,
+      ...initialMetrics,
       totalGrievances:
         initialMetrics.totalGrievances ?? computed.totalGrievances,
       closedCount: initialMetrics.closedCount ?? computed.closedCount,

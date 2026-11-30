@@ -419,6 +419,8 @@ export interface CaseProgressData {
 
 export interface DepartmentMetricsSummary {
   totalGrievances?: number;
+  activeGrievances?: number;
+  completedGrievances?: number;
   unassignedCount: number;
   blockedCount?: number;
   inProgressCount: number;
@@ -429,6 +431,7 @@ export interface DepartmentMetricsSummary {
   crossDeptCount: number;
   resolutionReviewCount: number;
   closedCount: number;
+  resolvedCount?: number;
   highCriticalCount: number;
   totalStaffCapacity: number;
   totalActiveTickets: number;
@@ -436,4 +439,27 @@ export interface DepartmentMetricsSummary {
   onLeaveStaffCount: number;
   exceptionsCount?: number;
   slaCriticalCount?: number;
+  statusBreakdown?: {
+    unassigned: number;
+    assigned: number;
+    inProgress: number;
+    pendingApproval: number;
+    awaitingInfo: number;
+    escalated: number;
+    blocked: number;
+    reopened: number;
+    resolved: number;
+    closed: number;
+  };
+  priorityBreakdown?: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
+  slaBreakdown?: {
+    onTrack: number;
+    atRisk: number;
+    breached: number;
+  };
 }

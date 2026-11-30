@@ -37,7 +37,7 @@ export function OverviewView({
   currentHodName,
   currentHodEmail,
   currentEmployeeCode,
-  metrics: _metrics,
+  metrics,
   attentionRequiredList,
   grievances,
   staffList: _staffList,
@@ -95,6 +95,7 @@ export function OverviewView({
       <div className="shrink-0">
         <GrievancePieCharts
           grievances={grievances}
+          metrics={metrics}
           isLoading={isLoading}
           onFilterQueue={onFilterQueue}
         />

@@ -1827,143 +1827,276 @@ export async function fetchDepartmentHeadStaff(departmentId: bigint) {
 }
 
 export async function fetchDepartmentHeadOverview(departmentId: bigint) {
-  const deptGrievances = await prisma.grievance_departments.findMany({
-    where: { department_id: departmentId },
-    include: {
-      grievances: {
-        include: {
-          assignments: {
-            where: {
-              assignment_status: "ASSIGNED",
-              grievance_departments: { department_id: departmentId },
+  const activeCondition: Prisma.grievance_departmentsWhereInput = {
+    department_id: departmentId,
+    status: { notIn: ["COMPLETED"] },
+    grievances: { status: { notIn: ["CLOSED", "RESOLVED"] } },
+  };
+
+  const [
+    totalGrievances,
+    completedCount,
+    closedCount,
+    blockedCount,
+    unassignedCount,
+    escalatedCount,
+    resolutionReviewCount,
+    awaitingInfoCount,
+    reopenedCount,
+    assignedOnlyCount,
+    critical,
+    high,
+    medium,
+    low,
+    atRiskCount,
+    slaCriticalCount,
+    crossDeptCount,
+    staffUsers,
+  ] = await Promise.all([
+    prisma.grievance_departments.count({
+      where: { department_id: departmentId },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        department_id: departmentId,
+        OR: [
+          { status: "COMPLETED" },
+          { grievances: { status: { in: ["CLOSED", "RESOLVED"] } } },
+        ],
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        department_id: departmentId,
+        grievances: { status: "CLOSED" },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        status: "BLOCKED",
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        OR: [
+          { status: "PENDING_ASSIGNMENT" },
+          {
+            assignments: {
+              none: {
+                assignment_status: "ASSIGNED",
+                grievance_departments: { department_id: departmentId },
+              },
             },
-            select: { assignment_id: true, staff_id: true },
           },
-          grievance_departments: {
-            select: { department_id: true, involvement_type: true },
+          {
+            grievances: {
+              status: {
+                in: [
+                  "SUBMITTED",
+                  "ROUTED",
+                  "AWAITING_ROUTING",
+                  "AWAITING_ASSIGNMENT",
+                ],
+              },
+            },
           },
-          escalations: {
-            select: {
-              escalation_id: true,
-              escalation_level: true,
-              status: true,
+        ],
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        OR: [
+          { grievances: { status: "ESCALATED" } },
+          { grievances: { escalations: { some: { status: "OPEN" } } } },
+        ],
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        grievances: {
+          status: { in: ["UNDER_REVIEW", "RESOLUTION_PENDING_APPROVAL"] },
+        },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        grievances: {
+          status: {
+            in: ["AWAITING_INFORMATION", "WAITING_ON_USER", "PENDING_INFO"],
+          },
+        },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        OR: [
+          {
+            grievances: {
+              status: { in: ["REOPENED", "REWORK", "REOPEN_REVIEW"] },
+            },
+          },
+          { grievances: { reopen_count: { gt: 0 } } },
+        ],
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        status: "ASSIGNED",
+        grievances: {
+          status: {
+            notIn: [
+              "UNDER_REVIEW",
+              "RESOLUTION_PENDING_APPROVAL",
+              "AWAITING_INFORMATION",
+              "WAITING_ON_USER",
+              "PENDING_INFO",
+              "ESCALATED",
+              "REOPENED",
+              "REWORK",
+            ],
+          },
+        },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        department_id: departmentId,
+        grievances: { priority: "CRITICAL" },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        department_id: departmentId,
+        grievances: { priority: "HIGH" },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        department_id: departmentId,
+        grievances: { priority: "MEDIUM" },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        department_id: departmentId,
+        grievances: { priority: "LOW" },
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        OR: [
+          { sla_status: "AT_RISK" },
+          { grievances: { sla_status: "AT_RISK" } },
+        ],
+        NOT: [{ grievances: { status: "ESCALATED" } }],
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        ...activeCondition,
+        OR: [
+          { sla_status: "BREACHED" },
+          { grievances: { sla_status: "BREACHED" } },
+          { grievances: { status: "ESCALATED" } },
+        ],
+      },
+    }),
+    prisma.grievance_departments.count({
+      where: {
+        department_id: departmentId,
+        involvement_type: "SUPPORTING",
+        status: { notIn: ["COMPLETED"] },
+        grievances: { status: { notIn: ["CLOSED", "RESOLVED"] } },
+      },
+    }),
+    prisma.users.findMany({
+      where: {
+        department_id: departmentId,
+        roles: { role_name: "STAFF" },
+      },
+      select: {
+        user_id: true,
+        status: true,
+        _count: {
+          select: {
+            assignments_assignments_staff_idTousers: {
+              where: {
+                assignment_status: "ASSIGNED",
+                grievances: { status: { notIn: ["CLOSED", "RESOLVED"] } },
+              },
             },
           },
         },
       },
-    },
-  });
+    }),
+  ]);
 
-  const uniqueGrievancesMap = new Map<
-    string,
-    (typeof deptGrievances)[0]["grievances"]
-  >();
-  for (const dg of deptGrievances) {
-    const id = dg.grievances.grievance_id.toString();
-    if (!uniqueGrievancesMap.has(id)) {
-      uniqueGrievancesMap.set(id, dg.grievances);
-    }
-  }
-  const uniqueGrievanceIds = Array.from(uniqueGrievancesMap.keys()).map((id) =>
-    BigInt(id),
+  const resolvedCount = completedCount - closedCount;
+  const activeGrievances = totalGrievances - completedCount;
+  const inProgressCount = Math.max(
+    0,
+    activeGrievances - blockedCount - unassignedCount,
   );
 
-  const totalGrievances = uniqueGrievancesMap.size;
-  let unassignedCount = 0;
-  let blockedCount = 0;
-  let inProgressCount = 0;
-  let atRiskCount = 0;
-  let escalatedCount = 0;
-  let reopenedCount = 0;
-  let crossDeptCount = 0;
-  let resolutionReviewCount = 0;
-  let highCriticalCount = 0;
-  let closedCount = 0;
+  const pureInProgressCount = Math.max(
+    0,
+    inProgressCount -
+      escalatedCount -
+      resolutionReviewCount -
+      awaitingInfoCount -
+      reopenedCount -
+      assignedOnlyCount,
+  );
 
-  const seenGrievanceIds = new Set<string>();
+  const activeStaffCount = staffUsers.filter(
+    (s) => s.status === "ACTIVE",
+  ).length;
+  const onLeaveStaffCount = staffUsers.filter(
+    (s) => s.status === "ON_LEAVE",
+  ).length;
+  const totalActiveTickets = staffUsers.reduce(
+    (acc, s) => acc + s._count.assignments_assignments_staff_idTousers,
+    0,
+  );
+  const totalStaffCapacity = staffUsers.length * 10;
+  const highCriticalCount = critical + high;
 
-  for (const dg of deptGrievances) {
-    const g = dg.grievances;
-    const gIdStr = g.grievance_id.toString();
-    if (seenGrievanceIds.has(gIdStr)) {
-      continue;
-    }
-    seenGrievanceIds.add(gIdStr);
-
-    const isClosed = g.status === "CLOSED" || g.status === "RESOLVED";
-
-    if (isClosed) {
-      closedCount++;
-      continue;
-    }
-
-    const hasActiveAssignment = g.assignments.length > 0;
-    const isDeptBlocked = dg.status === "BLOCKED";
-    const isDeptPending =
-      dg.status === "PENDING_ASSIGNMENT" ||
-      !hasActiveAssignment ||
-      g.status === "SUBMITTED" ||
-      g.status === "ROUTED" ||
-      g.status === "AWAITING_ROUTING" ||
-      g.status === "AWAITING_ASSIGNMENT";
-
-    if (isDeptBlocked) {
-      blockedCount++;
-    } else if (isDeptPending) {
-      unassignedCount++;
-    } else {
-      inProgressCount++;
-    }
-    if (g.sla_status === "AT_RISK") {
-      atRiskCount++;
-    }
-
-    const hasActiveEscalation = Boolean(
-      g.escalations?.some((e) => e.status === "OPEN"),
-    );
-    if (hasActiveEscalation) {
-      escalatedCount++;
-    }
-    if (
-      g.reopen_count > 0 ||
-      g.status === "REOPENED" ||
-      g.status === "REOPEN_REVIEW"
-    ) {
-      reopenedCount++;
-    }
-    if (dg.involvement_type === "SUPPORTING") {
-      crossDeptCount++;
-    }
-    if (g.status === "UNDER_REVIEW") {
-      resolutionReviewCount++;
-    }
-    if (g.priority === "HIGH" || g.priority === "CRITICAL") {
-      highCriticalCount++;
-    }
-  }
-
-  const recentAuditLogs =
-    uniqueGrievanceIds.length > 0
-      ? await prisma.audit_logs.findMany({
-          where: {
-            grievance_id: { in: uniqueGrievanceIds },
-          },
-          include: {
-            users: {
-              select: {
-                first_name: true,
-                last_name: true,
-                roles: { select: { role_name: true } },
-              },
-            },
-            grievances: {
-              select: { grievance_number: true, status: true },
-            },
-          },
-          orderBy: { created_at: "desc" },
-          take: 50,
-        })
-      : [];
+  const recentAuditLogs = await prisma.audit_logs.findMany({
+    where: {
+      grievances: {
+        grievance_departments: {
+          some: { department_id: departmentId },
+        },
+      },
+    },
+    include: {
+      users: {
+        select: {
+          first_name: true,
+          last_name: true,
+          roles: { select: { role_name: true } },
+        },
+      },
+      grievances: {
+        select: { grievance_number: true, status: true },
+      },
+    },
+    orderBy: { created_at: "desc" },
+    take: 50,
+  });
 
   const formattedAuditFeed: EscalationAuditRecord[] = recentAuditLogs.map(
     (log) => {
@@ -2277,16 +2410,48 @@ export async function fetchDepartmentHeadOverview(departmentId: bigint) {
       : null,
     metrics: {
       totalGrievances,
+      activeGrievances,
+      completedGrievances: completedCount,
       unassignedCount,
       blockedCount,
       inProgressCount,
       atRiskCount,
+      slaAtRiskCount: atRiskCount,
+      slaCriticalCount,
       escalatedCount,
       reopenedCount,
       crossDeptCount,
       resolutionReviewCount,
       highCriticalCount,
       closedCount,
+      resolvedCount,
+      totalStaffCapacity,
+      totalActiveTickets,
+      activeStaffCount,
+      onLeaveStaffCount,
+      statusBreakdown: {
+        unassigned: unassignedCount,
+        assigned: assignedOnlyCount,
+        inProgress: pureInProgressCount,
+        pendingApproval: resolutionReviewCount,
+        awaitingInfo: awaitingInfoCount,
+        escalated: escalatedCount,
+        blocked: blockedCount,
+        reopened: reopenedCount,
+        resolved: resolvedCount,
+        closed: closedCount,
+      },
+      priorityBreakdown: {
+        critical,
+        high,
+        medium,
+        low,
+      },
+      slaBreakdown: {
+        onTrack: Math.max(0, activeGrievances - atRiskCount - slaCriticalCount),
+        atRisk: atRiskCount,
+        breached: slaCriticalCount,
+      },
     },
     auditFeed: deduplicatedFeed,
     availableDepartments: allDepartments,

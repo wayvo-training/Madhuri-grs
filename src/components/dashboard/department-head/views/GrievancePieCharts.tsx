@@ -4,18 +4,19 @@ import * as React from "react";
 import type { ChartConfig } from "@/components/ui/chart";
 import { DashboardPieChartCard } from "@/components/ui/dashboard-pie-chart";
 import { PRIORITY_COLORS, STATUS_COLORS } from "@/lib/constants/chart-colors";
-import {
-  canHeadSubmitResolution,
-  isResolutionSubmittedByHead,
-} from "@/lib/department-head/filters";
-import type { GrievanceItem } from "@/types/department-head";
+import type {
+  DepartmentMetricsSummary,
+  GrievanceItem,
+} from "@/types/department-head";
 
 export function GrievancePieCharts({
   grievances,
+  metrics,
   isLoading = false,
   onFilterQueue,
 }: {
   grievances: GrievanceItem[];
+  metrics?: DepartmentMetricsSummary;
   isLoading?: boolean;
   onFilterQueue?: (filterType: "status" | "priority", value: string) => void;
 }) {
@@ -31,69 +32,87 @@ export function GrievancePieCharts({
     let closed = 0;
     let reopened = 0;
 
-    grievances.forEach((g) => {
-      const s = (g.status || "").toUpperCase();
-      const myDeptStatus = (g.myDepartmentStatus || "").toUpperCase();
-      const overallStatus = (g.overallStatus || "").toUpperCase();
-      const isBlocked =
-        Boolean(g.isBlocked) ||
-        s === "BLOCKED" ||
-        myDeptStatus === "BLOCKED" ||
-        g.assignedStaffName === "Blocked";
+    if (metrics?.statusBreakdown) {
+      const sb = metrics.statusBreakdown;
+      unassigned = sb.unassigned ?? 0;
+      assigned = sb.assigned ?? 0;
+      inProgress = sb.inProgress ?? 0;
+      blocked = sb.blocked ?? 0;
+      pendingApproval = sb.pendingApproval ?? 0;
+      awaitingInfo = sb.awaitingInfo ?? 0;
+      escalated = sb.escalated ?? 0;
+      resolved = sb.resolved ?? 0;
+      closed = sb.closed ?? 0;
+      reopened = sb.reopened ?? 0;
+    } else {
+      grievances.forEach((g) => {
+        const s = (g.status || "").toUpperCase();
+        const myDeptStatus = (g.myDepartmentStatus || "").toUpperCase();
+        const overallStatus = (g.overallStatus || "").toUpperCase();
+        const isBlocked =
+          Boolean(g.isBlocked) ||
+          s === "BLOCKED" ||
+          myDeptStatus === "BLOCKED" ||
+          g.assignedStaffName === "Blocked";
 
-      if (s === "CLOSED" || overallStatus === "CLOSED") {
-        closed++;
-      } else if (
-        s === "RESOLVED" ||
-        s === "COMPLETED" ||
-        myDeptStatus === "COMPLETED"
-      ) {
-        resolved++;
-      } else if (s === "REOPENED" || s === "REWORK") {
-        reopened++;
-      } else if (s === "ESCALATED") {
-        escalated++;
-      } else if (s === "RESOLUTION_PENDING_APPROVAL" || s === "UNDER_REVIEW") {
-        pendingApproval++;
-      } else if (
-        s === "AWAITING_INFORMATION" ||
-        s === "WAITING_ON_USER" ||
-        s === "PENDING_INFO"
-      ) {
-        awaitingInfo++;
-      } else if (isBlocked) {
-        blocked++;
-      } else if (
-        !isBlocked &&
-        (!g.assignedStaffId ||
-          s === "SUBMITTED" ||
-          s === "ROUTED" ||
-          s === "PENDING_ASSIGNMENT" ||
-          s === "AWAITING_ASSIGNMENT" ||
-          myDeptStatus === "PENDING_ASSIGNMENT" ||
-          g.assignedStaffName === "Unassigned")
-      ) {
-        unassigned++;
-      } else if (
-        !isBlocked &&
-        (s === "ASSIGNED" || myDeptStatus === "ASSIGNED")
-      ) {
-        assigned++;
-      } else {
-        inProgress++;
-      }
-    });
+        if (s === "CLOSED" || overallStatus === "CLOSED") {
+          closed++;
+        } else if (
+          s === "RESOLVED" ||
+          s === "COMPLETED" ||
+          myDeptStatus === "COMPLETED"
+        ) {
+          resolved++;
+        } else if (s === "REOPENED" || s === "REWORK") {
+          reopened++;
+        } else if (s === "ESCALATED") {
+          escalated++;
+        } else if (
+          s === "RESOLUTION_PENDING_APPROVAL" ||
+          s === "UNDER_REVIEW"
+        ) {
+          pendingApproval++;
+        } else if (
+          s === "AWAITING_INFORMATION" ||
+          s === "WAITING_ON_USER" ||
+          s === "PENDING_INFO"
+        ) {
+          awaitingInfo++;
+        } else if (isBlocked) {
+          blocked++;
+        } else if (
+          !isBlocked &&
+          (!g.assignedStaffId ||
+            s === "SUBMITTED" ||
+            s === "ROUTED" ||
+            s === "PENDING_ASSIGNMENT" ||
+            s === "AWAITING_ASSIGNMENT" ||
+            myDeptStatus === "PENDING_ASSIGNMENT" ||
+            g.assignedStaffName === "Unassigned")
+        ) {
+          unassigned++;
+        } else if (
+          !isBlocked &&
+          (s === "ASSIGNED" || myDeptStatus === "ASSIGNED")
+        ) {
+          assigned++;
+        } else {
+          inProgress++;
+        }
+      });
+    }
 
     const activeCount =
+      metrics?.activeGrievances ??
       unassigned +
-      assigned +
-      inProgress +
-      blocked +
-      pendingApproval +
-      awaitingInfo +
-      escalated +
-      reopened;
-    const completedCount = closed + resolved;
+        assigned +
+        inProgress +
+        blocked +
+        pendingApproval +
+        awaitingInfo +
+        escalated +
+        reopened;
+    const completedCount = metrics?.completedGrievances ?? closed + resolved;
 
     return {
       statusDataRaw: [
@@ -161,11 +180,13 @@ export function GrievancePieCharts({
       activeCount,
       completedCount,
     };
-  }, [grievances]);
+  }, [grievances, metrics]);
 
   const totalStatus = React.useMemo(
-    () => statusDataRaw.reduce((acc, curr) => acc + curr.value, 0),
-    [statusDataRaw],
+    () =>
+      metrics?.totalGrievances ??
+      statusDataRaw.reduce((acc, curr) => acc + curr.value, 0),
+    [metrics?.totalGrievances, statusDataRaw],
   );
 
   const priorityDataRaw = React.useMemo(() => {
@@ -174,12 +195,20 @@ export function GrievancePieCharts({
     let medium = 0;
     let low = 0;
 
-    grievances.forEach((g) => {
-      if (g.priority === "CRITICAL") critical++;
-      else if (g.priority === "HIGH") high++;
-      else if (g.priority === "MEDIUM") medium++;
-      else if (g.priority === "LOW") low++;
-    });
+    if (metrics?.priorityBreakdown) {
+      const pb = metrics.priorityBreakdown;
+      critical = pb.critical ?? 0;
+      high = pb.high ?? 0;
+      medium = pb.medium ?? 0;
+      low = pb.low ?? 0;
+    } else {
+      grievances.forEach((g) => {
+        if (g.priority === "CRITICAL") critical++;
+        else if (g.priority === "HIGH") high++;
+        else if (g.priority === "MEDIUM") medium++;
+        else if (g.priority === "LOW") low++;
+      });
+    }
 
     return [
       {
@@ -207,11 +236,13 @@ export function GrievancePieCharts({
         description: "Lower urgency",
       },
     ];
-  }, [grievances]);
+  }, [grievances, metrics]);
 
   const totalPriority = React.useMemo(
-    () => priorityDataRaw.reduce((acc, curr) => acc + curr.value, 0),
-    [priorityDataRaw],
+    () =>
+      metrics?.totalGrievances ??
+      priorityDataRaw.reduce((acc, curr) => acc + curr.value, 0),
+    [metrics?.totalGrievances, priorityDataRaw],
   );
 
   const statusConfig = {

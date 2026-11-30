@@ -94,7 +94,7 @@ export async function getDepartmentHeadPageData(options?: {
   const isAdmin = user.roles.role_name === "ADMIN";
 
   const page = options?.page ? Math.max(1, options.page) : 1;
-  const limit = options?.limit ? Math.max(1, options.limit) : 500;
+  const limit = options?.limit ? Math.max(1, options.limit) : 20;
   const skip = (page - 1) * limit;
 
   let deptName = user.departments?.department_name;
