@@ -166,6 +166,17 @@ export function QueueView({
     return grievances.filter((g) => {
       // 0. Preset Quick Filter Tab
       if (selectedTab === "ESCALATED") {
+        const isBlocked =
+          Boolean(g.isBlocked) ||
+          g.status === "BLOCKED" ||
+          g.myDepartmentStatus === "BLOCKED" ||
+          g.assignedStaffName === "Blocked";
+        if (isBlocked) return false;
+        if (
+          ["CLOSED", "RESOLVED"].includes(g.status) ||
+          g.overallStatus === "CLOSED"
+        )
+          return false;
         const isEscalated =
           g.status === "ESCALATED" ||
           g.slaStatus === "BREACHED" ||
@@ -247,7 +258,19 @@ export function QueueView({
         } else if (statusFilter === "REOPENED") {
           if (s !== "REOPENED" && s !== "REWORK") return false;
         } else if (statusFilter === "ESCALATED") {
-          if (s !== "ESCALATED") return false;
+          const isBlocked =
+            Boolean(g.isBlocked) ||
+            s === "BLOCKED" ||
+            myDeptStatus === "BLOCKED" ||
+            g.assignedStaffName === "Blocked";
+          if (isBlocked) return false;
+          if (["CLOSED", "RESOLVED"].includes(s) || overallStatus === "CLOSED")
+            return false;
+          const isEscalated =
+            s === "ESCALATED" ||
+            g.slaStatus === "BREACHED" ||
+            Boolean(g.hodIntervention);
+          if (!isEscalated) return false;
         } else if (
           statusFilter === "UNDER_REVIEW" ||
           statusFilter === "RESOLUTION_PENDING_APPROVAL" ||

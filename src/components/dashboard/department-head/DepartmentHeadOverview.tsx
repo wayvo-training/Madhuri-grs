@@ -599,6 +599,38 @@ export function DepartmentHeadOverviewInner({
                   tab: "CLOSED",
                   status: value,
                 });
+              } else if (value === "ESCALATED") {
+                setSelectedTab("ESCALATED");
+                setStatusFilter("ESCALATED");
+                switchView("queue", {
+                  view: "queue",
+                  tab: "ESCALATED",
+                  status: "ESCALATED",
+                });
+              } else if (value === "BLOCKED") {
+                setSelectedTab("BLOCKED");
+                setStatusFilter("BLOCKED");
+                switchView("queue", {
+                  view: "queue",
+                  tab: "BLOCKED",
+                  status: "BLOCKED",
+                });
+              } else if (value === "UNASSIGNED") {
+                setSelectedTab("UNASSIGNED");
+                setStatusFilter("UNASSIGNED");
+                switchView("queue", {
+                  view: "queue",
+                  tab: "UNASSIGNED",
+                  status: "UNASSIGNED",
+                });
+              } else if (value === "IN_PROGRESS") {
+                setSelectedTab("IN_PROGRESS");
+                setStatusFilter("IN_PROGRESS");
+                switchView("queue", {
+                  view: "queue",
+                  tab: "IN_PROGRESS",
+                  status: "IN_PROGRESS",
+                });
               } else {
                 setSelectedTab("ALL");
                 setStatusFilter(value);

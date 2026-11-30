@@ -231,9 +231,15 @@ export async function fetchDepartmentHeadGrievances(
     });
   } else if (tab === "ESCALATED") {
     conditions.push({
+      status: { notIn: ["CLOSED", "RESOLVED"] },
+      grievance_departments: {
+        some: {
+          department_id: departmentId,
+          status: { notIn: ["COMPLETED", "BLOCKED"] },
+        },
+      },
       OR: [
         { status: "ESCALATED" },
-        { sla_status: "BREACHED" },
         { escalations: { some: { status: "OPEN" } } },
       ],
     });
@@ -1880,7 +1886,7 @@ export async function fetchDepartmentHeadOverview(departmentId: bigint) {
     prisma.grievance_departments.count({
       where: {
         ...activeCondition,
-        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        status: { not: "BLOCKED" },
         OR: [
           { status: "PENDING_ASSIGNMENT" },
           {
@@ -1909,7 +1915,7 @@ export async function fetchDepartmentHeadOverview(departmentId: bigint) {
     prisma.grievance_departments.count({
       where: {
         ...activeCondition,
-        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        status: { not: "BLOCKED" },
         OR: [
           { grievances: { status: "ESCALATED" } },
           { grievances: { escalations: { some: { status: "OPEN" } } } },
@@ -1919,7 +1925,7 @@ export async function fetchDepartmentHeadOverview(departmentId: bigint) {
     prisma.grievance_departments.count({
       where: {
         ...activeCondition,
-        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        status: { not: "BLOCKED" },
         grievances: {
           status: { in: ["UNDER_REVIEW", "RESOLUTION_PENDING_APPROVAL"] },
         },
@@ -1928,7 +1934,7 @@ export async function fetchDepartmentHeadOverview(departmentId: bigint) {
     prisma.grievance_departments.count({
       where: {
         ...activeCondition,
-        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        status: { not: "BLOCKED" },
         grievances: {
           status: {
             in: ["AWAITING_INFORMATION", "WAITING_ON_USER", "PENDING_INFO"],
@@ -1939,7 +1945,7 @@ export async function fetchDepartmentHeadOverview(departmentId: bigint) {
     prisma.grievance_departments.count({
       where: {
         ...activeCondition,
-        status: { notIn: ["COMPLETED", "BLOCKED"] },
+        status: { not: "BLOCKED" },
         OR: [
           {
             grievances: {
